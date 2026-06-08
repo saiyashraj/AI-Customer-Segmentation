@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AICIS — Customer Churn Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #141416;
+    --card: #1a1a1e;
+    --border: rgba(255,255,255,0.07);
+    --border-hover: rgba(255,255,255,0.15);
+    --text: #f0ede8;
+    --muted: #6b6a66;
+    --accent: #e8673a;
+    --accent-dim: rgba(232,103,58,0.12);
+    --low: #4ade80;
+    --low-bg: rgba(74,222,128,0.08);
+    --mid: #fbbf24;
+    --mid-bg: rgba(251,191,36,0.08);
+    --high: #f87171;
+    --high-bg: rgba(248,113,113,0.08);
+    --font-head: 'Bebas Neue', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* NAV */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 2.5rem;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,13,15,0.92);
+    backdrop-filter: blur(12px);
+  }
+  .nav-logo { font-family: var(--font-head); font-size: 28px; letter-spacing: 2px; color: var(--text); }
+  .nav-logo span { color: var(--accent); }
+  .nav-status { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--low); box-shadow: 0 0 6px var(--low); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  /* LAYOUT */
+  .page { max-width: 1100px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+
+  .hero { margin-bottom: 3rem; }
+  .hero h1 { font-family: var(--font-head); font-size: clamp(52px, 8vw, 92px); line-height: 0.9; letter-spacing: 3px; color: var(--text); }
+  .hero h1 em { color: var(--accent); font-style: normal; }
+  .hero p { font-size: 14px; color: var(--muted); font-family: var(--font-mono); margin-top: 1rem; letter-spacing: 0.03em; }
+
+  /* FORM GRID */
+  .form-wrapper { display: grid; grid-template-columns: 1fr 360px; gap: 1.5rem; align-items: start; }
+
+  .fields-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+  }
+
+  .section-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--accent-dim);
+  }
+
+  .fields-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.75rem;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .field input {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+    transition: border-color 0.2s, background 0.2s;
+    outline: none;
+    width: 100%;
+  }
+  .field input:hover { border-color: var(--border-hover); }
+  .field input:focus { border-color: var(--accent); background: var(--accent-dim); }
+
+  /* SIDE PANEL */
+  .side-panel { display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: 88px; }
+
+  .action-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.75rem;
+  }
+
+  .predict-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: var(--font-head);
+    font-size: 20px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .predict-btn:hover { opacity: 0.88; }
+  .predict-btn:active { transform: scale(0.98); }
+  .predict-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .spinner-ring {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .api-note {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 10px;
+    text-align: center;
+  }
+  .api-note code {
+    color: var(--accent);
+    font-size: 10px;
+  }
+
+  /* RESULT CARD */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.75rem;
+    display: none;
+    animation: fadeUp 0.35s ease;
+  }
+  .result-card.show { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .result-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .result-verdict {
+    font-family: var(--font-head);
+    font-size: 36px;
+    letter-spacing: 1px;
+    line-height: 1;
+    margin-bottom: 1.25rem;
+  }
+  .result-verdict.churn { color: var(--high); }
+  .result-verdict.stay { color: var(--low); }
+
+  .prob-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .prob-label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .prob-pct { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--text); }
+
+  .prob-track {
+    height: 5px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+  }
+  .prob-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.7s cubic-bezier(.4,0,.2,1);
+    width: 0%;
+  }
+
+  .risk-pill {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    margin-bottom: 1.25rem;
+  }
+  .risk-pill.low { background: var(--low-bg); color: var(--low); border: 1px solid rgba(74,222,128,0.2); }
+  .risk-pill.mid { background: var(--mid-bg); color: var(--mid); border: 1px solid rgba(251,191,36,0.2); }
+  .risk-pill.high { background: var(--high-bg); color: var(--high); border: 1px solid rgba(248,113,113,0.2); }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+
+  .action-label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 6px; }
+  .action-text { font-size: 13px; color: var(--text); line-height: 1.6; font-weight: 300; }
+
+  .error-bar {
+    background: var(--high-bg);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--high);
+    display: none;
+    margin-top: 10px;
+  }
+  .error-bar.show { display: block; }
+
+  /* DEMO BUTTONS */
+  .demo-row { display: flex; gap: 8px; margin-top: 10px; }
+  .demo-btn {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .demo-btn:hover { border-color: var(--border-hover); color: var(--text); background: rgba(255,255,255,0.07); }
+
+  @media (max-width: 780px) {
+    .form-wrapper { grid-template-columns: 1fr; }
+    .side-panel { position: static; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">AI<span>C</span>IS</div>
+  <div class="nav-status">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">checking api...</span>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="hero">
+    <h1>CUSTOMER<br><em>CHURN</em><br>PREDICTOR</h1>
+    <p>// fill in customer data below — hit predict to run inference</p>
+  </div>
+
+  <div class="form-wrapper">
+    <!-- FIELDS -->
+    <div class="fields-panel">
+
+      <div class="section-tag">// 01 — identity & value</div>
+      <div class="fields-grid">
+        <div class="field"><label>Age</label><input id="Age" type="number" value="35" step="1"></div>
+        <div class="field"><label>Lifetime Value ($)</label><input id="Lifetime_Value" type="number" value="2800" step="1"></div>
+        <div class="field"><label>Avg Order Value ($)</label><input id="Average_Order_Value" type="number" value="120" step="0.01"></div>
+        <div class="field"><label>Payment Diversity</label><input id="Payment_Method_Diversity" type="number" value="2" step="0.1"></div>
+      </div>
+
+      <div class="section-tag">// 02 — purchase behavior</div>
+      <div class="fields-grid">
+        <div class="field"><label>Total Purchases</label><input id="Total_Purchases" type="number" value="18" step="1"></div>
+        <div class="field"><label>Days Since Last Buy</label><input id="Days_Since_Last_Purchase" type="number" value="30" step="1"></div>
+        <div class="field"><label>Cart Abandonment Rate</label><input id="Cart_Abandonment_Rate" type="number" value="0.25" step="0.01" min="0" max="1"></div>
+        <div class="field"><label>Returns Rate</label><input id="Returns_Rate" type="number" value="0.10" step="0.01" min="0" max="1"></div>
+        <div class="field"><label>Discount Usage Rate</label><input id="Discount_Usage_Rate" type="number" value="0.30" step="0.01" min="0" max="1"></div>
+        <div class="field"><label>Reviews Written</label><input id="Product_Reviews_Written" type="number" value="4" step="1"></div>
+        <div class="field"><label>Service Calls</label><input id="Customer_Service_Calls" type="number" value="1" step="1"></div>
+      </div>
+
+      <div class="section-tag">// 03 — engagement</div>
+      <div class="fields-grid">
+        <div class="field"><label>Login Frequency</label><input id="Login_Frequency" type="number" value="12" step="1"></div>
+        <div class="field"><label>Session Duration (min)</label><input id="Session_Duration_Avg" type="number" value="8" step="0.1"></div>
+        <div class="field"><label>Pages Per Session</label><input id="Pages_Per_Session" type="number" value="6" step="0.1"></div>
+        <div class="field"><label>Email Open Rate</label><input id="Email_Open_Rate" type="number" value="0.45" step="0.01" min="0" max="1"></div>
+        <div class="field"><label>Social Engagement Score</label><input id="Social_Media_Engagement_Score" type="number" value="3.2" step="0.1"></div>
+        <div class="field"><label>Mobile App Usage</label><input id="Mobile_App_Usage" type="number" value="7" step="0.1"></div>
+      </div>
+
+    </div>
+
+    <!-- SIDE -->
+    <div class="side-panel">
+      <div class="action-card">
+        <button class="predict-btn" id="predictBtn" onclick="predict()">
+          <span id="btnText">PREDICT</span>
+          <div class="spinner-ring" id="spinner"></div>
+        </button>
+        <p class="api-note">posting to <code>127.0.0.1:8000/predict</code></p>
+        <div class="demo-row">
+          <button class="demo-btn" onclick="loadDemo('high')">high risk demo</button>
+          <button class="demo-btn" onclick="loadDemo('low')">low risk demo</button>
+        </div>
+        <div class="error-bar" id="errBar"></div>
+      </div>
+
+      <div class="result-card" id="resultCard">
+        <div class="result-label">verdict</div>
+        <div class="result-verdict" id="resVerdict">—</div>
+
+        <div class="prob-row">
+          <span class="prob-label">churn probability</span>
+          <span class="prob-pct" id="resPct">—</span>
+        </div>
+        <div class="prob-track"><div class="prob-fill" id="probFill"></div></div>
+
+        <div class="risk-pill" id="riskPill">—</div>
+
+        <hr class="divider">
+        <div class="action-label">recommended action</div>
+        <div class="action-text" id="resAction">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEMOS = {
+  high: {Age:62,Login_Frequency:2,Session_Duration_Avg:1.5,Pages_Per_Session:2,Cart_Abandonment_Rate:0.85,Total_Purchases:3,Average_Order_Value:45,Days_Since_Last_Purchase:180,Discount_Usage_Rate:0.9,Returns_Rate:0.5,Email_Open_Rate:0.05,Customer_Service_Calls:8,Product_Reviews_Written:0,Social_Media_Engagement_Score:0.2,Mobile_App_Usage:1,Payment_Method_Diversity:1,Lifetime_Value:300},
+  low:  {Age:29,Login_Frequency:25,Session_Duration_Avg:15,Pages_Per_Session:12,Cart_Abandonment_Rate:0.05,Total_Purchases:42,Average_Order_Value:210,Days_Since_Last_Purchase:3,Discount_Usage_Rate:0.1,Returns_Rate:0.02,Email_Open_Rate:0.78,Customer_Service_Calls:0,Product_Reviews_Written:15,Social_Media_Engagement_Score:8.5,Mobile_App_Usage:18,Payment_Method_Diversity:4,Lifetime_Value:9200}
+};
+
+const FIELDS = ["Age","Login_Frequency","Session_Duration_Avg","Pages_Per_Session","Cart_Abandonment_Rate","Total_Purchases","Average_Order_Value","Days_Since_Last_Purchase","Discount_Usage_Rate","Returns_Rate","Email_Open_Rate","Customer_Service_Calls","Product_Reviews_Written","Social_Media_Engagement_Score","Mobile_App_Usage","Payment_Method_Diversity","Lifetime_Value"];
+
+function loadDemo(type) {
+  const d = DEMOS[type];
+  FIELDS.forEach(k => { const el = document.getElementById(k); if (el) el.value = d[k]; });
+}
+
+function getPayload() {
+  const obj = {};
+  FIELDS.forEach(k => { obj[k] = parseFloat(document.getElementById(k).value) || 0; });
+  return obj;
+}
+
+async function checkAPI() {
+  try {
+    const r = await fetch('http://127.0.0.1:8000/', { signal: AbortSignal.timeout(2000) });
+    if (r.ok) { setStatus(true); } else { setStatus(false); }
+  } catch { setStatus(false); }
+}
+
+function setStatus(live) {
+  document.getElementById('statusDot').className = 'dot' + (live ? ' live' : '');
+  document.getElementById('statusText').textContent = live ? 'api connected' : 'api offline';
+}
+
+async function predict() {
+  const btn = document.getElementById('predictBtn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btnText');
+  const errBar = document.getElementById('errBar');
+
+  errBar.className = 'error-bar';
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnText.textContent = 'running...';
+
+  try {
+    const res = await fetch('http://127.0.0.1:8000/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(getPayload())
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`Server error ${res.status}: ${err}`);
+    }
+
+    const data = await res.json();
+    showResult(data);
+    setStatus(true);
+
+  } catch (e) {
+    errBar.textContent = e.message.includes('Failed to fetch')
+      ? 'Cannot reach API. Is uvicorn running? Check CORS too.'
+      : e.message;
+    errBar.className = 'error-bar show';
+    setStatus(false);
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnText.textContent = 'PREDICT';
+  }
+}
+
+function showResult(d) {
+  const card = document.getElementById('resultCard');
+  card.className = 'result-card show';
+
+  const prob = parseFloat(d.churn_probability);
+  const isChurn = d.churn_prediction === 1;
+  const risk = d.risk_level || '';
+  const riskLC = risk.toLowerCase().includes('high') ? 'high' : risk.toLowerCase().includes('medium') ? 'mid' : 'low';
+
+  const verdict = document.getElementById('resVerdict');
+  verdict.textContent = isChurn ? 'WILL CHURN' : 'WILL STAY';
+  verdict.className = 'result-verdict ' + (isChurn ? 'churn' : 'stay');
+
+  document.getElementById('resPct').textContent = (prob * 100).toFixed(1) + '%';
+
+  const fill = document.getElementById('probFill');
+  fill.style.width = (prob * 100) + '%';
+  fill.style.background = riskLC === 'high' ? '#f87171' : riskLC === 'mid' ? '#fbbf24' : '#4ade80';
+
+  const pill = document.getElementById('riskPill');
+  pill.textContent = risk;
+  pill.className = 'risk-pill ' + riskLC;
+
+  document.getElementById('resAction').textContent = d.recommended_action || '—';
+}
+
+checkAPI();
+setInterval(checkAPI, 5000);
+</script>
+</body>
+</html>
